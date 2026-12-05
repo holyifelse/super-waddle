@@ -621,20 +621,15 @@ def test_result(result_id):
 # ==============================================================================
 # ЗАПУСК СЕРВЕРА
 # ==============================================================================
-if __name__ == '__main__':
-    with app.app_context():
-        db.create_all()
-        
-        # Автосоздание аккаунта учителя, если его нет
-        if not User.query.filter_by(role='teacher').first():
-            hashed_pw = generate_password_hash('admin123')
-            admin = User(username='teacher', password_hash=hashed_pw, role='teacher')
-            db.session.add(admin)
-            db.session.commit()
-            print("========================================")
-            print("СОЗДАН АККАУНТ УЧИТЕЛЯ:")
-            print("Логин: teacher")
-            print("Пароль: admin")
-            print("========================================")
+# Создаем базу и учителя при запуске (нужно для хостинга)
+with app.app_context():
+    db.create_all()
+    if not User.query.filter_by(role='teacher').first():
+        hashed_pw = generate_password_hash('admin123')
+        admin = User(username='teacher', password_hash=hashed_pw, role='teacher')
+        db.session.add(admin)
+        db.session.commit()
+        print("СОЗДАН АККАУНТ УЧИТЕЛЯ: teacher / admin123")
 
+if __name__ == '__main__':
     app.run(debug=True)
