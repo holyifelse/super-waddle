@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+    <h2>Редактирование теста: {{ test.title }}</h2>
+    <h3>Текущие вопросы:</h3>
+    <ul style="list-style-type: none; padding: 0;">
+        {% for q in test.questions %}
+            <li style="background: #f9f9f9; padding: 15px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #ddd; display: flex; justify-content: space-between;">
+                <div>
+                    <b>{{ loop.index }}. {{ q.text }}</b>
+                    {% if q.q_type == 3 %} <span style="color: #fd7e14;">(Развёрнутый)</span>
+                    {% elif q.q_type == 2 %} <span style="color: #17a2b8;">(Автопроверка)</span>
+                    {% elif q.q_type == 4 %} <span style="color: #28a745;">(Множественный)</span>{% endif %}
+                </div>
+                <a href="/delete_question/{{ q.id }}" class="btn btn-red" style="padding: 5px 10px; font-size: 12px;">Удалить</a>
+            </li>
+        {% else %}<li>Вопросов нет.</li>{% endfor %}
+    </ul>
+    <hr>
+    <h3>Добавить новый вопрос:</h3>
+    <form method="POST">
+        <input type="text" name="q_text" placeholder="Текст вопроса" required>
+        <select name="q_type" style="margin-top: 10px;">
+            <option value="1">Один вариант</option>
+            <option value="2">Автопроверка (текст)</option>
+            <option value="3">Развёрнутый ответ</option>
+            <option value="4">Несколько правильных</option>
+        </select>
+        <input type="text" name="q_opt1" placeholder="Вариант 1">
+        <input type="text" name="q_opt2" placeholder="Вариант 2">
+        <input type="text" name="q_correct_text" placeholder="Правильный текст (для автопроверки)" style="margin-top: 5px;">
+        <label style="display:block; margin-top: 5px;">Правильный вариант (для одного): <input type="number" name="q_correct" value="1" style="width: 60px;"></label>
+        <label style="display:block; margin-top: 5px;">Макс. балл (для развёрнутого): <input type="number" name="q_max_points" value="1" style="width: 60px;"></label>
+        <button type="submit" class="btn btn-blue" style="margin-top: 10px;">Добавить вопрос</button>
+    </form>
+    <br><a href="/dashboard" class="btn btn-blue">← Назад</a>
+{% endblock %}
