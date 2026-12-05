@@ -31,6 +31,9 @@
         <h3>Вопросы:</h3>
         <div id="questions-container"></div>
         
+        <!-- Скрытое поле для передачи количества вопросов во Flask -->
+        <input type="hidden" name="q_count" id="q_count_input" value="0">
+        
         <button type="button" class="btn" onclick="addQuestion()">+ Добавить вопрос</button>
         <br><br>
         <button type="submit" class="btn btn-blue">Сохранить тест</button>
@@ -60,7 +63,7 @@
                             <option value="3">Развёрнутый ответ</option>
                             <option value="4">Несколько правильных (чекбоксы)</option>
                         </select>
-                        <button type="button" class="btn btn-red" style="padding: 5px 10px; font-size: 12px;" onclick="document.getElementById('question_block_${questionIndex}').remove()">Удалить</button>
+                        <button type="button" class="btn btn-red" style="padding: 5px 10px; font-size: 12px;" onclick="removeQuestion(${questionIndex})">Удалить</button>
                     </div>
                 </div>
                 <input type="text" name="q_text_${questionIndex}" placeholder="Текст вопроса" required style="margin-top: 10px;">
@@ -118,6 +121,19 @@
             `;
             container.appendChild(block);
             questionIndex++;
+            
+            // Обновляем скрытое поле
+            document.getElementById('q_count_input').value = questionIndex;
+        }
+        
+        function removeQuestion(idx) {
+            const block = document.getElementById(`question_block_${idx}`);
+            if (block) {
+                block.remove();
+            }
+            // Не уменьшаем questionIndex, чтобы не было дублей в именах, 
+            // но передаем реальное количество оставшихся блоков
+            document.getElementById('q_count_input').value = document.querySelectorAll('.question-block').length;
         }
         
         function addOption(idx) {
