@@ -44,7 +44,6 @@
                         </div>
                         <div>
                             <button type="button" class="btn" style="background: #6c757d; font-size: 14px; padding: 8px 12px;" onclick="document.getElementById('settings_{{ test.id }}').style.display = document.getElementById('settings_{{ test.id }}').style.display === 'none' ? 'block' : 'none'">⚙️ Настройки</button>
-                            <a href="/edit_test/{{ test.id }}" class="btn" style="padding: 8px 12px; font-size: 14px; background: #007bff;">✏️ Вопросы</a>
                             <a href="/test_stats/{{ test.id }}" class="btn btn-blue" style="padding: 8px 12px; font-size: 14px; background: #17a2b8;">📊 Статистика</a>
                             <a href="/delete_test/{{ test.id }}" class="btn btn-red" style="padding: 8px 12px; font-size: 14px;" onclick="return confirm('Точно удалить тест?');">🗑 Удалить</a>
                         </div>
