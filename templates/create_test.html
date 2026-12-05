@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block content %}
+    <h2>Создание теста</h2>
+    <form method="POST">
+        <input type="text" name="title" placeholder="Название теста" required>
+        
+        <select name="class_id">
+            <option value="">Для всех классов (без ограничений)</option>
+            {% for c in classes %}
+                <option value="{{ c.id }}">Только для {{ c.name }}</option>
+            {% endfor %}
+        </select>
+        
+        <div style="background: #f9f9f9; padding: 15px; border-radius: 8px; margin: 15px 0;">
+            <label style="display:block; margin-bottom: 5px;">
+                <input type="checkbox" name="has_timer" style="width:auto;"> Ограничить время (минуты)
+            </label>
+            <input type="number" name="time_limit" placeholder="Время (мин)" value="15" style="width: 100px;">
+            
+            <br><br>
+            <label style="display:block; margin-bottom: 5px;">
+                <input type="checkbox" name="show_answers" checked style="width:auto;"> Показывать правильные ответы
+            </label>
+            
+            <br>
+            <label style="display:block;">
+                Количество попыток (0 = безлимит):
+                <input type="number" name="attempts_allowed" value="1" min="0" style="width: 100px;">
+            </label>
+        </div>
+        
+        <h3>Вопросы:</h3>
+        <div id="questions-container"></div>
+        
+        <button type="button" class="btn" onclick="addQuestion()">+ Добавить вопрос</button>
+        <br><br>
+        <button type="submit" class="btn btn-blue">Сохранить тест</button>
+    </form>
+
+    <script>
+        let questionIndex = 0;
+        
+        function addQuestion() {
+            const container = document.getElementById('questions-container');
+            const block = document.createElement('div');
+            block.className = 'question-block';
+            block.style.border = '1px solid #ddd';
+            block.style.padding = '15px';
+            block.style.marginBottom = '15px';
+            block.style.borderRadius = '8px';
+            block.id = `question_block_${questionIndex}`;
+            
+            block.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <b>Вопрос #${questionIndex + 1}</b>
+                    <div>
+                        <select name="q_type[]" onchange="changeQType(this, ${questionIndex})" style="width: auto; padding: 5px;">
+                            <option value="1">Один вариант (радио)</option>
+                            <option value="2">Автопроверка (текст)</option>
+                            <option value="3">Развёрнутый ответ</option>
+                            <option value="4">Несколько правильных</option>
+                        </select>
+                        <button type="button" class="btn btn-red" style="padding: 5px 10px; font-size: 12px;" onclick="document.getElementById('question_block_${questionIndex}').remove()">Удалить</button>
+                    </div>
+                </div>
+                <input type="text" name="q_text[]" placeholder="Текст вопроса" required style="margin-top: 10px;">
+                
+                <!-- ТИП 1: Один вариант -->
+                <div id="type1_${questionIndex}" style="margin-top: 10px;">
+                    <div id="opts_container_${questionIndex}">
+                        <div style="display: flex; align-items: center; margin-bottom: 5px;">
+                            <input type="text" name="q_opt1[]" placeholder="Вариант 1" required style="margin: 0; flex: 1;">
+                        </div>
+                        <div style="display: flex; align-items: center; margin-bottom: 5px;">
+                            <input type="text" name="q_opt2[]" placeholder="Вариант 2" required style="margin: 0; flex: 1;">
+                        </div>
+                    </div>
+                    <button type="button" class="btn" style="background: #17a2b8; padding: 5px 10px; font-size: 12px; margin-top: 5px;" onclick="addOption(${questionIndex})">+ Добавить вариант</button>
+                    <br><br>
+                    <label>Правильный вариант:
+                        <select name="q_correct[]" style="width: 80px;">
+                            <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                            <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                            <option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+                        </select>
+                    </label>
+                </div>
+
+                <!-- ТИП 2: Автопроверка -->
+                <div id="type2_${questionIndex}" style="display: none; margin-top: 10px; background: #e3f2fd; padding: 10px; border-radius: 4px;">
+                    <label>Правильный ответ (текст):
+                        <input type="text" name="q_correct_text[]" placeholder="Введите ответ" style="margin-top: 5px; width: 100%;">
+                    </label>
+                </div>
+                
+                <!-- ТИП 3: Развернутый -->
+                <div id="type3_${questionIndex}" style="display: none; margin-top: 10px; background: #fff3cd; padding: 10px; border-radius: 4px;">
+                    <label>Максимальный балл:
+                        <input type="number" name="q_max_points[]" value="1" min="1" style="width: 80px;">
+                    </label>
+                </div>
+
+                <!-- ТИП 4: Множественный выбор -->
+                <div id="type4_${questionIndex}" style="display: none; margin-top: 10px; background: #d4edda; padding: 10px; border-radius: 4px;">
+                    <p>Отметьте правильные варианты (галочками):</p>
+                    <div id="multi_opts_container_${questionIndex}">
+                        <div style="display: flex; align-items: center; margin-bottom: 5px;">
+                            <input type="text" name="q_opt1[]" placeholder="Вариант 1" style="margin: 0; flex: 1;">
+                            <input type="checkbox" name="q_multi_correct_${questionIndex}" value="1" style="width: auto; margin-left: 10px;">
+                        </div>
+                        <div style="display: flex; align-items: center; margin-bottom: 5px;">
+                            <input type="text" name="q_opt2[]" placeholder="Вариант 2" style="margin: 0; flex: 1;">
+                            <input type="checkbox" name="q_multi_correct_${questionIndex}" value="2" style="width: auto; margin-left: 10px;">
+                        </div>
+                    </div>
+                    <button type="button" class="btn" style="background: #17a2b8; padding: 5px 10px; font-size: 12px; margin-top: 5px;" onclick="addMultiOption(${questionIndex})">+ Добавить вариант</button>
+                </div>
+            `;
+            container.appendChild(block);
+            questionIndex++;
+        }
+        
+        function addOption(idx) {
+            const container = document.getElementById('opts_container_' + idx);
+            const count = container.children.length + 1;
+            const div = document.createElement('div');
+            div.style.cssText = "display: flex; align-items: center; margin-bottom: 5px;";
+            div.innerHTML = `<input type="text" name="q_opt${count}[]" placeholder="Вариант ${count}" style="margin: 0; flex: 1;">`;
+            container.appendChild(div);
+        }
+
+        function addMultiOption(idx) {
+            const container = document.getElementById('multi_opts_container_' + idx);
+            const count = container.children.length + 1;
+            const div = document.createElement('div');
+            div.style.cssText = "display: flex; align-items: center; margin-bottom: 5px;";
+            div.innerHTML = `
+                <input type="text" name="q_opt${count}[]" placeholder="Вариант ${count}" style="margin: 0; flex: 1;">
+                <input type="checkbox" name="q_multi_correct_${idx}" value="${count}" style="width: auto; margin-left: 10px;">
+            `;
+            container.appendChild(div);
+        }
+
+        function changeQType(select, idx) {
+            const val = select.value;
+            document.getElementById('type1_' + idx).style.display = val == '1' ? 'block' : 'none';
+            document.getElementById('type2_' + idx).style.display = val == '2' ? 'block' : 'none';
+            document.getElementById('type3_' + idx).style.display = val == '3' ? 'block' : 'none';
+            document.getElementById('type4_' + idx).style.display = val == '4' ? 'block' : 'none';
+        }
+        
+        window.onload = function() { addQuestion(); };
+    </script>
+{% endblock %}

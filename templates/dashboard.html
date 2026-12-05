@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block content %}
+    <h2>Личный кабинет</h2>
+    
+    {% if user.role == 'teacher' %}
+        <!-- Кнопки управления -->
+        <div style="margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="/create_test" class="btn btn-blue">+ Создать новый тест</a>
+            <a href="/teacher_journal" class="btn" style="background: #6c757d;">📖 Журнал учеников</a>
+        </div>
+
+        <!-- Блок управления классами -->
+        <div style="background: #e9ecef; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            <h3 style="margin-top: 0;">Управление классами</h3>
+            <form method="POST" action="/create_class" style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
+                <input type="text" name="class_name" placeholder="Название (например, 10А)" required style="width: 200px; margin: 0;">
+                <button type="submit" class="btn" style="background: #28a745; margin: 0;">+ Создать класс</button>
+            </form>
+            
+            <div>
+                <b>Существующие классы:</b> <br><br>
+                {% for c in classes %}
+                    <div style="background: #fff; padding: 10px; border-radius: 4px; border: 1px solid #ccc; margin-bottom: 5px; display: inline-block; margin-right: 10px;">
+                        <span style="font-weight: bold; font-size: 16px;">{{ c.name }}</span><br>
+                        <span style="font-size: 12px; color: #666;">Код для учеников:</span> 
+                        <b style="color: #007bff; letter-spacing: 1px;">{{ c.join_code }}</b>
+                    </div>
+                {% else %}
+                    <span style="color: #666;">Нет классов. Создайте первый!</span>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <!-- Список тестов -->
+        <h3>Мои тесты:</h3>
+        <ul style="list-style-type: none; padding: 0;">
+            {% for test in tests %}
+                <li style="padding: 15px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <span style="font-weight: bold; font-size: 16px;">{{ test.title }}</span>
+                            {% if test.school_class %}
+                                <span style="font-size: 12px; color: #fff; background: #17a2b8; padding: 2px 6px; border-radius: 4px; margin-left: 10px;">Для {{ test.school_class.name }}</span>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <button type="button" class="btn" style="background: #6c757d; font-size: 14px; padding: 8px 12px;" onclick="document.getElementById('settings_{{ test.id }}').style.display = document.getElementById('settings_{{ test.id }}').style.display === 'none' ? 'block' : 'none'">⚙️ Настройки</button>
+                            <a href="/edit_test/{{ test.id }}" class="btn" style="padding: 8px 12px; font-size: 14px; background: #007bff;">✏️ Вопросы</a>
+                            <a href="/test_stats/{{ test.id }}" class="btn btn-blue" style="padding: 8px 12px; font-size: 14px; background: #17a2b8;">📊 Статистика</a>
+                            <a href="/delete_test/{{ test.id }}" class="btn btn-red" style="padding: 8px 12px; font-size: 14px;" onclick="return confirm('Точно удалить тест?');">🗑 Удалить</a>
+                        </div>
+                    </div>
+                    
+                    <!-- Блок настроек теста -->
+                    <div id="settings_{{ test.id }}" style="display: none; margin-top: 15px; padding: 15px; background: #f4f4f9; border-radius: 8px;">
+                        <form method="POST" action="/update_test/{{ test.id }}">
+                            <label style="display:block; margin-bottom: 5px;">
+                                <input type="checkbox" name="show_answers" {% if test.show_answers %}checked{% endif %} style="width:auto;"> Показывать ответы после теста
+                            </label>
+                            <label style="display:block; margin-bottom: 5px;">
+                                <input type="checkbox" name="allow_retake" {% if test.allow_retake_request %}checked{% endif %} style="width:auto;"> Разрешить запрос пересдачи
+                            </label>
+                            <label style="display:block;">
+                                Срок сдачи:
+                                <input type="datetime-local" name="deadline" value="{{ test.deadline.strftime('%Y-%m-%dT%H:%M') if test.deadline else '' }}">
+                            </label>
+                            <button type="submit" class="btn btn-blue" style="margin-top: 10px; font-size: 12px; padding: 5px 10px;">Сохранить настройки</button>
+                        </form>
+                    </div>
+                </li>
+            {% else %}
+                <li>У тебя пока нет тестов. Создай первый!</li>
+            {% endfor %}
+        </ul>
+
+    {% else %}
+        <!-- Блок для ученика -->
+        <h3>Доступные тесты:</h3>
+        <ul style="list-style-type: none; padding: 0;">
+            {% for info in test_info %}
+                <li style="display: flex; justify-content: space-between; align-items: center; padding: 15px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 10px;">
+                    <div>
+                        <span style="font-weight: bold; font-size: 16px;">{{ info.test.title }}</span>
+                        {% if info.deadline_str %}<br><span style="font-size: 12px; color: #dc3545;">Сдать до: {{ info.deadline_str }}</span>{% endif %}
+                        {% if info.test.attempts_allowed > 0 %}<br><span style="font-size: 12px; color: #666;">Попыток: {{ info.attempts_made }} / {{ info.test.attempts_allowed }}</span>{% endif %}
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        {% if info.last_result_id %}
+                            <a href="/test_result/{{ info.last_result_id }}" class="btn" style="background: #17a2b8;">Посмотреть результат</a>
+                        {% endif %}
+
+                        {% if info.can_take %}
+                            <a href="/take_test/{{ info.test.id }}" class="btn">Пройти</a>
+                        {% elif info.is_expired %}
+                            <span class="btn" style="background: #6c757d; cursor: default;">Время вышло</span>
+                        {% elif info.can_request_retake %}
+                            <a href="/request_retake/{{ info.last_result_id }}" class="btn" style="background: #fd7e14;" onclick="return confirm('Отправить запрос на пересдачу учителю?');">Запросить пересдачу</a>
+                        {% elif info.needs_retake %}
+                            <span class="btn" style="background: #ffc107; color: #000; cursor: default;">Запрос отправлен</span>
+                        {% endif %}
+                    </div>
+                </li>
+            {% else %}
+                <li>Пока нет доступных тестов.</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+{% endblock %}

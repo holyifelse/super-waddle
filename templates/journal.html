@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+    <h2>Журнал оценок (Все ученики)</h2>
+    
+    {% for c in classes %}
+        <h3 style="margin-top: 20px;">Класс: {{ c.name }}</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+            <tr style="background: #eee; text-align: left;">
+                <th style="padding: 10px; border: 1px solid #ddd;">Ученик</th>
+                <th style="padding: 10px; border: 1px solid #ddd;">Логин</th>
+                <th style="padding: 10px; border: 1px solid #ddd;">Действие</th>
+            </tr>
+            {% for s in students if s.class_id == c.id %}
+                <tr>
+                    <td style="padding: 10px; border: 1px solid #ddd;">{{ s.last_name }} {{ s.first_name }}</td>
+                    <td style="padding: 10px; border: 1px solid #ddd;">{{ s.username }}</td>
+                    <td style="padding: 10px; border: 1px solid #ddd;">
+                        <a href="/profile/{{ s.id }}" class="btn btn-blue" style="padding: 5px 10px; font-size: 12px;">Открыть профиль</a>
+                    </td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% endfor %}
+
+    <br>
+    <a href="/dashboard" class="btn btn-blue">← Назад в меню</a>
+{% endblock %}

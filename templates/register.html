@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+    <h2>Регистрация</h2>
+    
+    {% if step == '1' %}
+        <form method="POST">
+            <p>Введите код класса, который выдал учитель:</p>
+            <input type="text" name="join_code" placeholder="Код (например, A7B9C)" required>
+            <button type="submit" name="check_code" value="1" class="btn btn-blue">Далее</button>
+            <br><br>
+            <small>Вы учитель? <a href="/login">Войти здесь</a></small>
+        </form>
+    {% else %}
+        <form method="POST">
+            <input type="hidden" name="code" value="{{ code }}">
+            <p>Код <b>{{ code }}</b> принят! Заполните данные:</p>
+            <input type="text" name="last_name" placeholder="Фамилия" required>
+            <input type="text" name="first_name" placeholder="Имя" required>
+            <input type="text" name="username" placeholder="Логин (латиницей)" required>
+            <input type="password" name="password" placeholder="Пароль" required>
+            <button type="submit" name="do_register" value="1" class="btn btn-blue" style="width:100%;">Зарегистрироваться</button>
+        </form>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+    <h2>Статистика: {{ test.title }}</h2>
+    
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+        <tr style="background: #eee; text-align: left;">
+            <th style="padding: 10px; border: 1px solid #ddd;">Ученик</th>
+            <th style="padding: 10px; border: 1px solid #ddd;">Авто-баллы</th>
+            <th style="padding: 10px; border: 1px solid #ddd;">Развёрнутые</th>
+            <th style="padding: 10px; border: 1px solid #ddd;">Действие</th>
+        </tr>
+        {% for r in results %}
+            <tr>
+                <td style="padding: 10px; border: 1px solid #ddd;">{{ r.student.username }}</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">
+                    <b style="color: {{ '#28a745' if r.score > (r.total_auto/2) else '#dc3545' }}">{{ r.score }} / {{ r.total_auto }}</b>
+                </td>
+                <td style="padding: 10px; border: 1px solid #ddd;">
+                    {% if r.total_manual > 0 %}
+                        {% if r.is_checked %}
+                            <span style="color: #28a745; font-weight: bold;">{{ r.manual_score }} / {{ r.total_manual }}</span>
+                        {% else %}
+                            <span style="color: #dc3545;">Не проверено</span>
+                        {% endif %}
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
+                <td style="padding: 10px; border: 1px solid #ddd;">
+                    <a href="/give_retake/{{ test.id }}/{{ r.student.id }}" class="btn" style="background: #fd7e14; color: white; font-size: 12px; padding: 5px 10px;" onclick="return confirm('Дать пересдачу?');">Пересдача</a>
+                </td>
+            </tr>
+            
+            {% if r.total_manual > 0 and not r.is_checked %}
+            <tr>
+                <td colspan="4" style="padding: 15px; background: #fff3cd; border: 1px solid #ddd;">
+                    <b>Ответы на развёрнутые вопросы (Ученик: {{ r.student.username }}):</b>
+                    <form method="POST" action="/grade_manual/{{ r.id }}">
+                        {% set answers_dict = r.details | from_json %}
+                        {% for q in test.questions if q.is_text %}
+                            <div style="margin-top: 10px; padding: 10px; background: #fff; border-radius: 4px;">
+                                <p><b>Вопрос:</b> {{ q.text }}</p>
+                                <p style="background: #f0f0f0; padding: 10px; border-radius: 4px;"><i>{{ answers_dict.get(q.id|string, 'Пусто') }}</i></p>
+                                <label>Балл за этот ответ (макс {{ q.max_points }}):
+                                    <input type="number" name="manual_score" value="{{ q.max_points }}" min="0" max="{{ q.max_points }}" style="width: 60px;" required>
+                                </label>
+                            </div>
+                        {% endfor %}
+                        <button type="submit" class="btn btn-blue" style="margin-top: 10px;">Выставить оценку</button>
+                    </form>
+                </td>
+            </tr>
+            {% endif %}
+        {% else %}
+            <tr><td colspan="4" style="padding: 10px; text-align: center;">Никто еще не проходил этот тест</td></tr>
+        {% endfor %}
+    </table>
+
+    <h3>✉️ Сообщения от учеников:</h3>
+    {% if feedbacks %}
+        <ul style="list-style-type: none; padding: 0;">
+            {% for f in feedbacks %}
+                <li style="background: #fff3cd; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 5px solid #ffc107;">
+                    <p style="margin-top: 0; font-size: 12px; color: #666;"><b>{{ f.student.username }}</b> • {{ f.date.strftime('%d.%m.%Y %H:%M') }}</p>
+                    <p style="margin-bottom: 0;">{{ f.message }}</p>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p style="color: #666;">Сообщений пока нет.</p>
+    {% endif %}
+    
+    <br>
+    <a href="/dashboard" class="btn btn-blue">Назад</a>
+{% endblock %}

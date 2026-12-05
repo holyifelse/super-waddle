@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>{{ test.title }}</h2>
+        {% if test.has_timer %}
+            <div id="timer" style="font-size: 24px; font-weight: bold; color: #dc3545;">--:--</div>
+        {% endif %}
+    </div>
+
+    <form method="POST" id="test-form">
+        {% for q in questions %}
+            <div class="question-block">
+                <p><b>{{ loop.index }}. {{ q.text }}</b> 
+                {% if q.q_type == 3 %}<span style="font-size:12px; color:#888;">(макс. {{ q.max_points }} б.)</span>{% endif %}
+                {% if q.q_type == 4 %}<span style="font-size:12px; color:#888;">(Выберите все правильные)</span>{% endif %}
+                </p>
+                
+                {% if q.q_type == 3 %}
+                    <textarea name="q_{{ q.id }}" rows="4" placeholder="Напишите развёрнутый ответ..." required style="width: 100%; padding: 10px; border-radius: 4px; border: 1px solid #ccc;"></textarea>
+                {% elif q.q_type == 2 %}
+                    <input type="text" name="q_{{ q.id }}" placeholder="Введите ваш ответ..." required style="width: 100%; padding: 10px; border-radius: 4px; border: 1px solid #ccc;">
+                {% elif q.q_type == 4 %}
+                    <!-- Множественный выбор (чекбоксы) -->
+                    {% if q.option1 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="1"> {{ q.option1 }}</label>{% endif %}
+                    {% if q.option2 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="2"> {{ q.option2 }}</label>{% endif %}
+                    {% if q.option3 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="3"> {{ q.option3 }}</label>{% endif %}
+                    {% if q.option4 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="4"> {{ q.option4 }}</label>{% endif %}
+                    {% if q.option5 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="5"> {{ q.option5 }}</label>{% endif %}
+                    {% if q.option6 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="6"> {{ q.option6 }}</label>{% endif %}
+                    {% if q.option7 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="7"> {{ q.option7 }}</label>{% endif %}
+                    {% if q.option8 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="8"> {{ q.option8 }}</label>{% endif %}
+                    {% if q.option9 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="9"> {{ q.option9 }}</label>{% endif %}
+                    {% if q.option10 %}<label style="display:block; margin-bottom: 5px;"><input type="checkbox" name="q_{{ q.id }}" value="10"> {{ q.option10 }}</label>{% endif %}
+                {% else %}
+                    <!-- Одиночный выбор (радио) -->
+                    {% if q.option1 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="1" required> {{ q.option1 }}</label>{% endif %}
+                    {% if q.option2 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="2"> {{ q.option2 }}</label>{% endif %}
+                    {% if q.option3 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="3"> {{ q.option3 }}</label>{% endif %}
+                    {% if q.option4 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="4"> {{ q.option4 }}</label>{% endif %}
+                    {% if q.option5 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="5"> {{ q.option5 }}</label>{% endif %}
+                    {% if q.option6 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="6"> {{ q.option6 }}</label>{% endif %}
+                    {% if q.option7 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="7"> {{ q.option7 }}</label>{% endif %}
+                    {% if q.option8 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="8"> {{ q.option8 }}</label>{% endif %}
+                    {% if q.option9 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="9"> {{ q.option9 }}</label>{% endif %}
+                    {% if q.option10 %}<label style="display:block; margin-bottom: 5px;"><input type="radio" name="q_{{ q.id }}" value="10"> {{ q.option10 }}</label>{% endif %}
+                {% endif %}
+            </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-blue" style="width:100%; font-size: 18px;" onclick="localStorage.removeItem('test_end_time_{{ test.id }}')">Завершить тест</button>
+    </form>
+
+    {% if test.has_timer %}
+    <script>
+        const testId = "{{ test.id }}";
+        const limitMinutes = parseInt("{{ test.time_limit }}");
+        const timerEl = document.getElementById('timer');
+        const form = document.getElementById('test-form');
+        
+        let endTime = localStorage.getItem('test_end_time_' + testId);
+        if (!endTime) {
+            endTime = Date.now() + (limitMinutes * 60 * 1000);
+            localStorage.setItem('test_end_time_' + testId, endTime);
+        }
+        
+        const countdown = setInterval(() => {
+            const now = Date.now();
+            const timeLeft = Math.floor((endTime - now) / 1000);
+            
+            if (timeLeft <= 0) {
+                clearInterval(countdown);
+                localStorage.removeItem('test_end_time_' + testId);
+                alert('Время вышло! Тест отправлен автоматически.');
+                form.submit();
+                return;
+            }
+            
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            timerEl.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+            if (timeLeft < 60) timerEl.style.color = 'red';
+        }, 1000);
+    </script>
+    {% endif %}
+{% endblock %}
