@@ -148,18 +148,25 @@ def register():
                 flash('Такой логин уже есть', 'error')
                 return redirect(url_for('register', step='2', code=code))
                 
+            # ИЩЕМ КЛАСС ПО КОДУ И СОХРАНЯЕМ ЕГО ID
             school_class = SchoolClass.query.filter_by(join_code=code).first()
             hashed_pw = generate_password_hash(password)
-            new_user = User(username=username, password_hash=hashed_pw, role='student', 
-                            class_id=school_class.id if school_class else None,
-                            first_name=first_name, last_name=last_name)
+            
+            new_user = User(
+                username=username, 
+                password_hash=hashed_pw, 
+                role='student', 
+                class_id=school_class.id if school_class else None, # ВОТ ТУТ СОХРАНЯЕТСЯ КЛАСС
+                first_name=first_name, 
+                last_name=last_name
+            )
             db.session.add(new_user)
             db.session.commit()
             flash('Аккаунт создан! Теперь войди.', 'success')
             return redirect(url_for('login'))
             
     return render_template('register.html', step=step, code=code)
-
+    
 @app.route('/logout')
 def logout():
     session.clear()
