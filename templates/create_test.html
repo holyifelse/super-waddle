@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
     <h2>Создание теста</h2>
-    <form method="POST">
+    <form method="POST" id="test-form">
         <input type="text" name="title" placeholder="Название теста" required>
         
         <select name="class_id">
@@ -21,7 +21,6 @@
             <label style="display:block; margin-bottom: 5px;">
                 <input type="checkbox" name="show_answers" checked style="width:auto;"> Показывать правильные ответы
             </label>
-            
             <br>
             <label style="display:block;">
                 Количество попыток (0 = безлимит):
@@ -50,35 +49,36 @@
             block.style.borderRadius = '8px';
             block.id = `question_block_${questionIndex}`;
             
+            // Делаем уникальные имена полей для каждого вопроса (q_text_0, q_type_0 и т.д.)
             block.innerHTML = `
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <b>Вопрос #${questionIndex + 1}</b>
                     <div>
-                        <select name="q_type[]" onchange="changeQType(this, ${questionIndex})" style="width: auto; padding: 5px;">
-                            <option value="1">Один вариант</option>
-                            <option value="2">Автопроверка</option>
+                        <select name="q_type_${questionIndex}" onchange="changeQType(this, ${questionIndex})" style="width: auto; padding: 5px;">
+                            <option value="1">Один вариант (радио)</option>
+                            <option value="2">Автопроверка (текст)</option>
                             <option value="3">Развёрнутый ответ</option>
-                            <option value="4">Несколько правильных</option>
+                            <option value="4">Несколько правильных (чекбоксы)</option>
                         </select>
                         <button type="button" class="btn btn-red" style="padding: 5px 10px; font-size: 12px;" onclick="document.getElementById('question_block_${questionIndex}').remove()">Удалить</button>
                     </div>
                 </div>
-                <input type="text" name="q_text[]" placeholder="Текст вопроса" required style="margin-top: 10px;">
+                <input type="text" name="q_text_${questionIndex}" placeholder="Текст вопроса" required style="margin-top: 10px;">
                 
                 <!-- ТИП 1: Один вариант -->
                 <div id="type1_${questionIndex}" style="margin-top: 10px;">
                     <div id="opts_container_${questionIndex}">
                         <div style="display: flex; align-items: center; margin-bottom: 5px;">
-                            <input type="text" name="q_opt1[]" placeholder="Вариант 1" required style="margin: 0; flex: 1;">
+                            <input type="text" name="q_opt1_${questionIndex}" placeholder="Вариант 1" required style="margin: 0; flex: 1;">
                         </div>
                         <div style="display: flex; align-items: center; margin-bottom: 5px;">
-                            <input type="text" name="q_opt2[]" placeholder="Вариант 2" required style="margin: 0; flex: 1;">
+                            <input type="text" name="q_opt2_${questionIndex}" placeholder="Вариант 2" required style="margin: 0; flex: 1;">
                         </div>
                     </div>
                     <button type="button" class="btn" style="background: #17a2b8; padding: 5px 10px; font-size: 12px; margin-top: 5px;" onclick="addOption(${questionIndex})">+ Добавить вариант</button>
                     <br><br>
                     <label>Правильный вариант:
-                        <select name="q_correct[]" style="width: 80px;">
+                        <select name="q_correct_${questionIndex}" style="width: 80px;">
                             <option value="1">1</option><option value="2">2</option><option value="3">3</option>
                             <option value="4">4</option><option value="5">5</option><option value="6">6</option>
                             <option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
@@ -89,14 +89,14 @@
                 <!-- ТИП 2: Автопроверка -->
                 <div id="type2_${questionIndex}" style="display: none; margin-top: 10px; background: #e3f2fd; padding: 10px; border-radius: 4px;">
                     <label>Правильный ответ (текст):
-                        <input type="text" name="q_correct_text[]" placeholder="Введите ответ" style="margin-top: 5px; width: 100%;">
+                        <input type="text" name="q_correct_text_${questionIndex}" placeholder="Введите ответ" style="margin-top: 5px; width: 100%;">
                     </label>
                 </div>
                 
                 <!-- ТИП 3: Развернутый -->
                 <div id="type3_${questionIndex}" style="display: none; margin-top: 10px; background: #fff3cd; padding: 10px; border-radius: 4px;">
                     <label>Максимальный балл:
-                        <input type="number" name="q_max_points[]" value="1" min="1" style="width: 80px;">
+                        <input type="number" name="q_max_points_${questionIndex}" value="1" min="1" style="width: 80px;">
                     </label>
                 </div>
 
@@ -105,12 +105,12 @@
                     <p>Отметьте правильные варианты (галочками):</p>
                     <div id="multi_opts_container_${questionIndex}">
                         <div style="display: flex; align-items: center; margin-bottom: 5px;">
-                            <input type="text" name="q_opt1[]" placeholder="Вариант 1" style="margin: 0; flex: 1;">
-                            <input type="checkbox" name="q_multi_correct_${questionIndex}" value="1" style="width: auto; margin-left: 10px;">
+                            <input type="text" name="q_opt1_${questionIndex}" placeholder="Вариант 1" style="margin: 0; flex: 1;">
+                            <input type="checkbox" name="q_multi_${questionIndex}" value="1" style="width: auto; margin-left: 10px;">
                         </div>
                         <div style="display: flex; align-items: center; margin-bottom: 5px;">
-                            <input type="text" name="q_opt2[]" placeholder="Вариант 2" style="margin: 0; flex: 1;">
-                            <input type="checkbox" name="q_multi_correct_${questionIndex}" value="2" style="width: auto; margin-left: 10px;">
+                            <input type="text" name="q_opt2_${questionIndex}" placeholder="Вариант 2" style="margin: 0; flex: 1;">
+                            <input type="checkbox" name="q_multi_${questionIndex}" value="2" style="width: auto; margin-left: 10px;">
                         </div>
                     </div>
                     <button type="button" class="btn" style="background: #17a2b8; padding: 5px 10px; font-size: 12px; margin-top: 5px;" onclick="addMultiOption(${questionIndex})">+ Добавить вариант</button>
@@ -125,7 +125,7 @@
             const count = container.children.length + 1;
             const div = document.createElement('div');
             div.style.cssText = "display: flex; align-items: center; margin-bottom: 5px;";
-            div.innerHTML = `<input type="text" name="q_opt${count}[]" placeholder="Вариант ${count}" style="margin: 0; flex: 1;">`;
+            div.innerHTML = `<input type="text" name="q_opt${count}_${idx}" placeholder="Вариант ${count}" style="margin: 0; flex: 1;">`;
             container.appendChild(div);
         }
 
@@ -135,8 +135,8 @@
             const div = document.createElement('div');
             div.style.cssText = "display: flex; align-items: center; margin-bottom: 5px;";
             div.innerHTML = `
-                <input type="text" name="q_opt${count}[]" placeholder="Вариант ${count}" style="margin: 0; flex: 1;">
-                <input type="checkbox" name="q_multi_correct_${idx}" value="${count}" style="width: auto; margin-left: 10px;">
+                <input type="text" name="q_opt${count}_${idx}" placeholder="Вариант ${count}" style="margin: 0; flex: 1;">
+                <input type="checkbox" name="q_multi_${idx}" value="${count}" style="width: auto; margin-left: 10px;">
             `;
             container.appendChild(div);
         }
