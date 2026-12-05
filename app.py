@@ -65,7 +65,7 @@ class Question(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     test_id = db.Column(db.Integer, db.ForeignKey('test.id'), nullable=False)
     text = db.Column(db.String(300), nullable=False)
-    q_type = db.Column(db.Integer, default=1) # 1: один ответ, 2: текст, 3: развернутый, 4: несколько
+    q_type = db.Column(db.Integer, default=1) # 1: тест, 2: автопроверка, 3: развернутый
     max_points = db.Column(db.Integer, default=0)
     option1 = db.Column(db.String(200), nullable=True)
     option2 = db.Column(db.String(200), nullable=True)
@@ -75,7 +75,6 @@ class Question(db.Model):
     option6 = db.Column(db.String(200), nullable=True)
     correct_option = db.Column(db.Integer, nullable=True)
     correct_text = db.Column(db.String(200), nullable=True)
-    correct_options_multi = db.Column(db.String(200), nullable=True)
 
 class Result(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -253,7 +252,10 @@ def create_test():
             flash('Ошибка: добавьте хотя бы один вопрос!', 'error')
             return redirect(url_for('create_test'))
 
-        q_types = request.form.getlist('q_type[]')
+        # Получаем индексы отмеченных чекбоксов
+        is_text_indices = [int(x) for x in request.form.getlist('q_is_text[]')]
+        is_auto_indices = [int(x) for x in request.form.getlist('q_is_auto[]')]
+        
         q_max_points = request.form.getlist('q_max_points[]')
         q_correct = request.form.getlist('q_correct[]')
         q_correct_texts = request.form.getlist('q_correct_text[]')
@@ -262,11 +264,17 @@ def create_test():
 
         for i in range(len(q_texts)):
             if q_texts[i].strip():
-                q_type = int(q_types[i]) if i < len(q_types) else 1
+                # Определяем тип
+                if i in is_text_indices:
+                    q_type = 3
+                elif i in is_auto_indices:
+                    q_type = 2
+                else:
+                    q_type = 1
+                
                 max_p = int(q_max_points[i]) if q_type == 3 and i < len(q_max_points) else 0
                 correct_t = q_correct_texts[i] if q_type == 2 and i < len(q_correct_texts) else ""
                 
-                # Безопасный сбор вариантов для текущего вопроса
                 opts = []
                 for j in range(1, 11):
                     arr = q_opts[j-1]
@@ -274,7 +282,6 @@ def create_test():
                         opts.append(arr[i])
                 
                 c_opt = int(q_correct[i]) if q_type == 1 and i < len(q_correct) else 0
-                c_multi = ",".join(request.form.getlist(f'q_multi_{i}')) if q_type == 4 else ""
                 
                 q = Question(
                     test_id=new_test.id, text=q_texts[i], q_type=q_type, max_points=max_p,
@@ -284,9 +291,10 @@ def create_test():
                     option4=opts[3] if len(opts) > 3 else "",
                     option5=opts[4] if len(opts) > 4 else "", 
                     option6=opts[5] if len(opts) > 5 else "",
-                    correct_option=c_opt, correct_text=correct_t, correct_options_multi=c_multi
+                    correct_option=c_opt, correct_text=correct_t
                 )
                 db.session.add(q)
+                
         db.session.commit()
         flash('Тест создан!', 'success')
         return redirect(url_for('dashboard'))
@@ -322,45 +330,6 @@ def delete_test(test_id):
         db.session.commit()
         flash('Тест удален!', 'success')
     return redirect(url_for('dashboard'))
-
-@app.route('/edit_test/<int:test_id>', methods=['GET', 'POST'])
-def edit_test(test_id):
-    if 'user_id' not in session or session.get('role') != 'teacher': return redirect(url_for('dashboard'))
-    test = Test.query.get_or_404(test_id)
-    
-    if request.method == 'POST':
-        q_text = request.form.get('q_text')
-        if q_text:
-            q_type = int(request.form.get('q_type', 1))
-            max_p = int(request.form.get('q_max_points', 1))
-            opts = [request.form.get(f'q_opt{i}', '') for i in range(1, 11)]
-            opts = [o for o in opts if o.strip()]
-            c_opt = int(request.form.get('q_correct', 1)) if q_type == 1 else 0
-            c_multi = ",".join(request.form.getlist('q_multi_correct')) if q_type == 4 else ""
-            c_text = request.form.get('q_correct_text', '') if q_type == 2 else ""
-            
-            db.session.add(Question(
-                test_id=test.id, text=q_text, q_type=q_type, max_points=max_p,
-                option1=opts[0] if len(opts) > 0 else "", option2=opts[1] if len(opts) > 1 else "",
-                option3=opts[2] if len(opts) > 2 else "", option4=opts[3] if len(opts) > 3 else "",
-                option5=opts[4] if len(opts) > 4 else "", option6=opts[5] if len(opts) > 5 else "",
-                correct_option=c_opt, correct_text=c_text, correct_options_multi=c_multi
-            ))
-            db.session.commit()
-            flash('Вопрос добавлен!', 'success')
-        return redirect(url_for('edit_test', test_id=test.id))
-        
-    return render_template('edit_test.html', test=test)
-
-@app.route('/delete_question/<int:question_id>')
-def delete_question(question_id):
-    if 'user_id' not in session or session.get('role') != 'teacher': return redirect(url_for('dashboard'))
-    q = Question.query.get_or_404(question_id)
-    test_id = q.test_id
-    db.session.delete(q)
-    db.session.commit()
-    flash('Вопрос удален!', 'success')
-    return redirect(url_for('edit_test', test_id=test_id))
 
 @app.route('/test_stats/<int:test_id>')
 def test_stats(test_id):
@@ -440,12 +409,6 @@ def take_test(test_id):
                 correct_ans = q.correct_text.strip().lower().replace(',', '.') if q.correct_text else ""
                 answers_json[str(q.id)] = user_ans
                 if user_ans == correct_ans: score += 1
-            elif q.q_type == 4:
-                total_auto += 1
-                user_str = ",".join(sorted(request.form.getlist(f'q_{q.id}')))
-                correct_str = ",".join(sorted(q.correct_options_multi.split(","))) if q.correct_options_multi else ""
-                answers_json[str(q.id)] = user_str
-                if user_str == correct_str: score += 1
             else:
                 total_auto += 1
                 answer = request.form.get(f'q_{q.id}')
