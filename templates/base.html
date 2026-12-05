@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Школьные Тесты</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f9; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        nav { margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 15px; }
+        .btn { background: #28a745; color: white; padding: 10px 15px; text-decoration: none; border-radius: 5px; border: none; cursor: pointer; display: inline-block; }
+        .btn:hover { opacity: 0.9; }
+        .btn-red { background: #dc3545; }
+        .btn-blue { background: #007bff; }
+        .flash { padding: 10px; margin-bottom: 10px; border-radius: 5px; }
+        .flash.error { background: #f8d7da; color: #721c24; }
+        .flash.success { background: #d4edda; color: #155724; }
+        input, select, textarea { width: 100%; padding: 8px; margin: 5px 0; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        .question-block { border-bottom: 1px solid #ccc; padding-bottom: 15px; margin-bottom: 15px; }
+        label { cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <nav>
+            <h2><a href="/dashboard" style="text-decoration:none; color:black;">Школьные Тесты</a></h2>
+            {% if session.get('username') %}
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <a href="/profile" style="text-decoration:none; color: #007bff;">Профиль</a>
+                    <span>Привет, <b>{{ session.get('username') }}</b> ({{ 'Учитель' if session.get('role')=='teacher' else 'Ученик' }})</span>
+                    <a href="/logout" class="btn btn-red">Выйти</a>
+                </div>
+            {% endif %}
+        </nav>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        {% block content %}{% endblock %}
+    </div>
+</body>
+</html>
