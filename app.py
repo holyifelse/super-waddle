@@ -7,16 +7,23 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime
 import random
 import json
+import os # НОВОЕ
 
 # ==============================================================================
 # НАСТРОЙКА ПРИЛОЖЕНИЯ И БАЗЫ ДАННЫХ
 # ==============================================================================
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'super_secret_key_for_school_project'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///school_tests.db'
+
+# НОВОЕ: Подключение к PostgreSQL (Supabase) через переменную окружения
+db_url = os.environ.get('DATABASE_URL', 'sqlite:///school_tests.db')
+if db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql://", 1)
+app.config['SQLALCHEMY_DATABASE_URI'] = db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 
+# (Остальной код моделей и маршрутов остается без изменений...)
 @app.template_filter('from_json')
 def from_json_filter(s):
     return json.loads(s) if s else {}
@@ -621,7 +628,9 @@ def test_result(result_id):
 # ==============================================================================
 # ЗАПУСК СЕРВЕРА
 # ==============================================================================
-# Создаем базу и учителя при запуске (нужно для хостинга)
+# ==============================================================================
+# ЗАПУСК СЕРВЕРА И СОЗДАНИЕ БАЗЫ
+# ==============================================================================
 with app.app_context():
     db.create_all()
     if not User.query.filter_by(role='teacher').first():
