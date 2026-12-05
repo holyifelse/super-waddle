@@ -65,7 +65,7 @@ class Question(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     test_id = db.Column(db.Integer, db.ForeignKey('test.id'), nullable=False)
     text = db.Column(db.String(300), nullable=False)
-    q_type = db.Column(db.Integer, default=1)
+    q_type = db.Column(db.Integer, default=1) # 1: один ответ, 2: текст, 3: развернутый, 4: несколько
     max_points = db.Column(db.Integer, default=0)
     option1 = db.Column(db.String(200), nullable=True)
     option2 = db.Column(db.String(200), nullable=True)
@@ -255,9 +255,11 @@ def create_test():
 
         q_types = request.form.getlist('q_type[]')
         q_max_points = request.form.getlist('q_max_points[]')
-        q_opts = [request.form.getlist(f'q_opt{i}[]') for i in range(1, 11)]
         q_correct = request.form.getlist('q_correct[]')
         q_correct_texts = request.form.getlist('q_correct_text[]')
+        
+        # Собираем все варианты (до 10)
+        q_opts = [request.form.getlist(f'q_opt{i}[]') for i in range(1, 11)]
 
         for i in range(len(q_texts)):
             if q_texts[i].strip():
@@ -265,15 +267,24 @@ def create_test():
                 max_p = int(q_max_points[i]) if q_type == 3 and i < len(q_max_points) else 0
                 correct_t = q_correct_texts[i] if q_type == 2 and i < len(q_correct_texts) else ""
                 
-                opts = [arr[i] for arr in q_opts if i < len(arr) and arr[i].strip()]
+                # Безопасно собираем заполненные варианты для текущего вопроса
+                opts = []
+                for j in range(1, 11):
+                    arr = q_opts[j-1]
+                    if i < len(arr) and arr[i].strip():
+                        opts.append(arr[i])
+                
                 c_opt = int(q_correct[i]) if q_type == 1 and i < len(q_correct) else 0
                 c_multi = ",".join(request.form.getlist(f'q_multi_correct_{i}')) if q_type == 4 else ""
                 
                 q = Question(
                     test_id=new_test.id, text=q_texts[i], q_type=q_type, max_points=max_p,
-                    option1=opts[0] if len(opts) > 0 else "", option2=opts[1] if len(opts) > 1 else "",
-                    option3=opts[2] if len(opts) > 2 else "", option4=opts[3] if len(opts) > 3 else "",
-                    option5=opts[4] if len(opts) > 4 else "", option6=opts[5] if len(opts) > 5 else "",
+                    option1=opts[0] if len(opts) > 0 else "", 
+                    option2=opts[1] if len(opts) > 1 else "",
+                    option3=opts[2] if len(opts) > 2 else "", 
+                    option4=opts[3] if len(opts) > 3 else "",
+                    option5=opts[4] if len(opts) > 4 else "", 
+                    option6=opts[5] if len(opts) > 5 else "",
                     correct_option=c_opt, correct_text=correct_t, correct_options_multi=c_multi
                 )
                 db.session.add(q)
