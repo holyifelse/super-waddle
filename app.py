@@ -8,12 +8,14 @@ from datetime import datetime
 import random
 import json
 import os
+import string
 
 # ==============================================================================
 # НАСТРОЙКА
 # ==============================================================================
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'super_secret_key_for_school_project'
+
 db_url = os.environ.get('DATABASE_URL', 'sqlite:///school_tests.db')
 if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql://", 1)
@@ -26,7 +28,7 @@ def from_json_filter(s):
     return json.loads(s) if s else {}
 
 # ==============================================================================
-# МОДЕЛИ
+# МОДЕЛИ БАЗЫ ДАННЫХ
 # ==============================================================================
 class SchoolClass(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -53,6 +55,7 @@ class Test(db.Model):
     attempts_allowed = db.Column(db.Integer, default=0)
     deadline = db.Column(db.DateTime, nullable=True)
     allow_retake_request = db.Column(db.Boolean, default=True)
+    
     questions = db.relationship('Question', backref='test', lazy=True, cascade="all, delete-orphan")
     results = db.relationship('Result', backref='test_ref', lazy=True, cascade="all, delete-orphan")
     feedbacks = db.relationship('Feedback', backref='test_ref', lazy=True, cascade="all, delete-orphan")
@@ -62,7 +65,7 @@ class Question(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     test_id = db.Column(db.Integer, db.ForeignKey('test.id'), nullable=False)
     text = db.Column(db.String(300), nullable=False)
-    q_type = db.Column(db.Integer, default=1) # 1-один, 2-текст, 3-развернутый, 4-много
+    q_type = db.Column(db.Integer, default=1)
     max_points = db.Column(db.Integer, default=0)
     option1 = db.Column(db.String(200), nullable=True)
     option2 = db.Column(db.String(200), nullable=True)
@@ -86,6 +89,7 @@ class Result(db.Model):
     details = db.Column(db.Text, default="")
     is_checked = db.Column(db.Boolean, default=False)
     needs_retake = db.Column(db.Boolean, default=False)
+    
     student = db.relationship('User', backref='results')
 
 class Feedback(db.Model):
@@ -94,6 +98,7 @@ class Feedback(db.Model):
     test_id = db.Column(db.Integer, db.ForeignKey('test.id'), nullable=False)
     message = db.Column(db.Text, nullable=False)
     date = db.Column(db.DateTime, default=datetime.utcnow)
+    
     student = db.relationship('User', backref='feedbacks')
 
 # ==============================================================================
@@ -123,6 +128,7 @@ def login():
 def register():
     step = request.args.get('step', '1')
     code = request.args.get('code', '')
+    
     if request.method == 'POST':
         if 'check_code' in request.form:
             input_code = request.form.get('join_code', '').strip().upper()
@@ -131,15 +137,18 @@ def register():
                 return redirect(url_for('register', step='2', code=input_code))
             else:
                 flash('Неверный код класса!', 'error')
+                
         elif 'do_register' in request.form:
             username = request.form['username']
             password = request.form['password']
             first_name = request.form.get('first_name', '').strip()
             last_name = request.form.get('last_name', '').strip()
             code = request.form.get('code')
+            
             if User.query.filter_by(username=username).first():
                 flash('Такой логин уже есть', 'error')
                 return redirect(url_for('register', step='2', code=code))
+                
             school_class = SchoolClass.query.filter_by(join_code=code).first()
             hashed_pw = generate_password_hash(password)
             new_user = User(username=username, password_hash=hashed_pw, role='student', 
@@ -149,6 +158,7 @@ def register():
             db.session.commit()
             flash('Аккаунт создан! Теперь войди.', 'success')
             return redirect(url_for('login'))
+            
     return render_template('register.html', step=step, code=code)
 
 @app.route('/logout')
@@ -160,6 +170,7 @@ def logout():
 def dashboard():
     if 'user_id' not in session: return redirect(url_for('login'))
     user = User.query.get(session['user_id'])
+    
     if user.role == 'teacher':
         tests = Test.query.filter_by(author_id=user.id).all()
         classes = SchoolClass.query.all()
@@ -168,12 +179,14 @@ def dashboard():
         tests = Test.query.filter_by(class_id=user.class_id).all() if user.class_id else Test.query.filter_by(class_id=None).all()
         test_info = []
         now = datetime.utcnow()
+        
         for t in tests:
             attempts_made = Result.query.filter_by(student_id=user.id, test_id=t.id).count()
             is_expired = t.deadline and now > t.deadline
             can_take = (not is_expired) and not (t.attempts_allowed > 0 and attempts_made >= t.attempts_allowed)
             last_result = Result.query.filter_by(student_id=user.id, test_id=t.id).order_by(Result.date.desc()).first()
             can_request_retake = (not can_take and not is_expired and t.allow_retake_request and last_result and not last_result.needs_retake and t.attempts_allowed > 0)
+            
             test_info.append({
                 "test": t, "can_take": can_take, "attempts_made": attempts_made,
                 "last_result_id": last_result.id if last_result else None,
@@ -184,22 +197,18 @@ def dashboard():
         return render_template('dashboard.html', user=user, test_info=test_info)
 
 @app.route('/profile')
-@app.route('/profile/<int:student_id>')
-def profile(student_id=None):
+def profile():
     if 'user_id' not in session: return redirect(url_for('login'))
     user = User.query.get(session['user_id'])
-    target_user = user
-    if user.role == 'teacher' and student_id:
-        target_user = User.query.get_or_404(student_id)
-    student_results = Result.query.filter_by(student_id=target_user.id).order_by(Result.date.desc()).all() if target_user.role == 'student' else []
-    return render_template('profile.html', user=target_user, results=student_results)
+    results = Result.query.filter_by(student_id=user.id).order_by(Result.date.desc()).all()
+    return render_template('profile.html', user=user, results=results, tests_count=0, total_attempts=0, feedbacks_count=0)
 
 @app.route('/create_class', methods=['POST'])
 def create_class():
     if 'user_id' not in session or session.get('role') != 'teacher': return redirect(url_for('dashboard'))
     class_name = request.form.get('class_name', '').strip()
+    
     if class_name and not SchoolClass.query.filter_by(name=class_name).first():
-        import string
         code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=5))
         db.session.add(SchoolClass(name=class_name, join_code=code))
         db.session.commit()
@@ -208,17 +217,11 @@ def create_class():
         flash('Ошибка: класс уже существует.', 'error')
     return redirect(url_for('dashboard'))
 
-@app.route('/teacher_journal')
-def teacher_journal():
-    if 'user_id' not in session or session.get('role') != 'teacher': return redirect(url_for('dashboard'))
-    classes = SchoolClass.query.all()
-    students = User.query.filter(User.role == 'student', User.class_id.isnot(None)).all()
-    return render_template('journal.html', classes=classes, students=students)
-
 @app.route('/create_test', methods=['GET', 'POST'])
 def create_test():
     if 'user_id' not in session or session.get('role') != 'teacher': return redirect(url_for('dashboard'))
     classes = SchoolClass.query.all()
+    
     if request.method == 'POST':
         title = request.form['title']
         class_id = request.form.get('class_id')
@@ -228,43 +231,56 @@ def create_test():
         attempts_allowed = int(request.form.get('attempts_allowed', 0))
         deadline_str = request.form.get('deadline', '')
         deadline = None
+        
         if deadline_str:
             try: deadline = datetime.strptime(deadline_str, '%Y-%m-%dT%H:%M')
             except: pass
-        new_test = Test(title=title, author_id=session['user_id'], class_id=int(class_id) if class_id else None,
-                        has_timer=has_timer, time_limit=time_limit, show_answers=show_answers,
-                        attempts_allowed=attempts_allowed, deadline=deadline, allow_retake_request='allow_retake' in request.form)
+            
+        new_test = Test(
+            title=title, author_id=session['user_id'], 
+            class_id=int(class_id) if class_id else None,
+            has_timer=has_timer, time_limit=time_limit, show_answers=show_answers,
+            attempts_allowed=attempts_allowed, deadline=deadline, 
+            allow_retake_request='allow_retake' in request.form
+        )
         db.session.add(new_test)
         db.session.commit()
+        
         q_texts = request.form.getlist('q_text[]')
         if not any(q.strip() for q in q_texts):
             db.session.delete(new_test)
             db.session.commit()
             flash('Ошибка: добавьте хотя бы один вопрос!', 'error')
             return redirect(url_for('create_test'))
+
         q_types = request.form.getlist('q_type[]')
         q_max_points = request.form.getlist('q_max_points[]')
         q_opts = [request.form.getlist(f'q_opt{i}[]') for i in range(1, 11)]
         q_correct = request.form.getlist('q_correct[]')
         q_correct_texts = request.form.getlist('q_correct_text[]')
+
         for i in range(len(q_texts)):
             if q_texts[i].strip():
                 q_type = int(q_types[i]) if i < len(q_types) else 1
                 max_p = int(q_max_points[i]) if q_type == 3 and i < len(q_max_points) else 0
                 correct_t = q_correct_texts[i] if q_type == 2 and i < len(q_correct_texts) else ""
+                
                 opts = [arr[i] for arr in q_opts if i < len(arr) and arr[i].strip()]
                 c_opt = int(q_correct[i]) if q_type == 1 and i < len(q_correct) else 0
                 c_multi = ",".join(request.form.getlist(f'q_multi_correct_{i}')) if q_type == 4 else ""
-                db.session.add(Question(
+                
+                q = Question(
                     test_id=new_test.id, text=q_texts[i], q_type=q_type, max_points=max_p,
                     option1=opts[0] if len(opts) > 0 else "", option2=opts[1] if len(opts) > 1 else "",
                     option3=opts[2] if len(opts) > 2 else "", option4=opts[3] if len(opts) > 3 else "",
                     option5=opts[4] if len(opts) > 4 else "", option6=opts[5] if len(opts) > 5 else "",
                     correct_option=c_opt, correct_text=correct_t, correct_options_multi=c_multi
-                ))
+                )
+                db.session.add(q)
         db.session.commit()
         flash('Тест создан!', 'success')
         return redirect(url_for('dashboard'))
+        
     return render_template('create_test.html', classes=classes)
 
 @app.route('/update_test/<int:test_id>', methods=['POST'])
@@ -272,13 +288,17 @@ def update_test(test_id):
     if 'user_id' not in session or session.get('role') != 'teacher': return redirect(url_for('dashboard'))
     test = Test.query.get_or_404(test_id)
     if test.author_id != session['user_id']: return redirect(url_for('dashboard'))
+    
     test.show_answers = 'show_answers' in request.form
     test.allow_retake_request = 'allow_retake' in request.form
     deadline_str = request.form.get('deadline', '')
+    
     if deadline_str:
         try: test.deadline = datetime.strptime(deadline_str, '%Y-%m-%dT%H:%M')
         except: pass
-    else: test.deadline = None
+    else:
+        test.deadline = None
+        
     db.session.commit()
     flash('Настройки обновлены!', 'success')
     return redirect(url_for('dashboard'))
@@ -297,6 +317,7 @@ def delete_test(test_id):
 def edit_test(test_id):
     if 'user_id' not in session or session.get('role') != 'teacher': return redirect(url_for('dashboard'))
     test = Test.query.get_or_404(test_id)
+    
     if request.method == 'POST':
         q_text = request.form.get('q_text')
         if q_text:
@@ -307,6 +328,7 @@ def edit_test(test_id):
             c_opt = int(request.form.get('q_correct', 1)) if q_type == 1 else 0
             c_multi = ",".join(request.form.getlist('q_multi_correct')) if q_type == 4 else ""
             c_text = request.form.get('q_correct_text', '') if q_type == 2 else ""
+            
             db.session.add(Question(
                 test_id=test.id, text=q_text, q_type=q_type, max_points=max_p,
                 option1=opts[0] if len(opts) > 0 else "", option2=opts[1] if len(opts) > 1 else "",
@@ -317,6 +339,7 @@ def edit_test(test_id):
             db.session.commit()
             flash('Вопрос добавлен!', 'success')
         return redirect(url_for('edit_test', test_id=test.id))
+        
     return render_template('edit_test.html', test=test)
 
 @app.route('/delete_question/<int:question_id>')
@@ -373,13 +396,16 @@ def request_retake(result_id):
 def take_test(test_id):
     if 'user_id' not in session or session.get('role') != 'student': return redirect(url_for('dashboard'))
     test = Test.query.get_or_404(test_id)
+    
     if test.deadline and datetime.utcnow() > test.deadline:
         flash('Время истекло.', 'error')
         return redirect(url_for('dashboard'))
+        
     attempts_made = Result.query.filter_by(student_id=session['user_id'], test_id=test.id).count()
     if test.attempts_allowed > 0 and attempts_made >= test.attempts_allowed:
         flash('Попытки закончились.', 'error')
         return redirect(url_for('dashboard'))
+        
     if request.method == 'POST':
         if 'feedback' in request.form:
             msg = request.form.get('feedback_text', '').strip()
@@ -388,7 +414,12 @@ def take_test(test_id):
                 db.session.commit()
                 flash('Сообщение отправлено!', 'success')
             return redirect(url_for('take_test', test_id=test.id))
-        score = 0; total_auto = 0; total_manual = 0; answers_json = {}
+
+        score = 0
+        total_auto = 0
+        total_manual = 0
+        answers_json = {}
+        
         for q in test.questions:
             if q.q_type == 3:
                 total_manual += q.max_points
@@ -411,13 +442,18 @@ def take_test(test_id):
                 if answer:
                     answers_json[str(q.id)] = int(answer)
                     if int(answer) == q.correct_option: score += 1
-                else: answers_json[str(q.id)] = 0
-        new_result = Result(student_id=session['user_id'], test_id=test.id, score=score,
-                            total_auto=total_auto, total_manual=total_manual,
-                            details=json.dumps(answers_json), is_checked=(total_manual == 0))
+                else:
+                    answers_json[str(q.id)] = 0
+                    
+        new_result = Result(
+            student_id=session['user_id'], test_id=test.id, score=score,
+            total_auto=total_auto, total_manual=total_manual,
+            details=json.dumps(answers_json), is_checked=(total_manual == 0)
+        )
         db.session.add(new_result)
         db.session.commit()
         return redirect(url_for('test_result', result_id=new_result.id))
+        
     questions = list(test.questions)
     random.shuffle(questions)
     return render_template('take_test.html', test=test, questions=questions)
@@ -427,7 +463,10 @@ def test_result(result_id):
     if 'user_id' not in session: return redirect(url_for('login'))
     result = Result.query.get_or_404(result_id)
     test = Test.query.get(result.test_id)
-    if session['role'] == 'student' and result.student_id != session['user_id']: return redirect(url_for('dashboard'))
+    
+    if session['role'] == 'student' and result.student_id != session['user_id']: 
+        return redirect(url_for('dashboard'))
+        
     detailed_answers = []
     if result.details:
         answers_dict = json.loads(result.details)
@@ -436,10 +475,11 @@ def test_result(result_id):
                 detailed_answers.append({"question": q, "student_text": answers_dict.get(str(q.id), ""), "is_text": True})
             else:
                 detailed_answers.append({"question": q, "student_answer": answers_dict.get(str(q.id), 0), "is_text": False})
+                
     return render_template('test_result.html', result=result, test=test, details=detailed_answers)
 
 # ==============================================================================
-# ЗАПУСК СЕРВЕРА И СОЗДАНИЕ БАЗЫ
+# ЗАПУСК
 # ==============================================================================
 with app.app_context():
     db.create_all()
