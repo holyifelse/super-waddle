@@ -5,9 +5,7 @@
         <h2 style="color: #28a745; font-size: 32px;">{{ result.score }} из {{ result.total_auto }} (авто)</h2>
         {% if result.total_manual > 0 %}
             <h3 style="color: #fd7e14;">За развёрнутые ответы: {{ result.manual_score }} из {{ result.total_manual }}</h3>
-            {% if not result.is_checked %}
-                <p style="color: #dc3545;">⏳ Ожидает проверки учителем</p>
-            {% endif %}
+            {% if not result.is_checked %}<p style="color: #dc3545;">⏳ Ожидает проверки учителем</p>{% endif %}
         {% endif %}
     </div>
 
@@ -19,31 +17,44 @@
                 
                 {% if d.is_text %}
                     <div style="background: #f0f0f0; padding: 10px; border-radius: 4px; margin-top: 10px;">
-                        <b>Ваш ответ:</b><br>
-                        <i>{{ d.student_text }}</i>
+                        <b>Ваш ответ:</b><br><i>{{ d.student_text }}</i>
+                    </div>
+                {% elif d.question.q_type == 2 %}
+                    <div style="background: #f0f0f0; padding: 10px; border-radius: 4px; margin-top: 10px;">
+                        <b>Ваш ответ (автопроверка):</b><br><i>{{ d.student_answer }}</i><br>
+                        <b>Правильный ответ:</b> <span style="color: green;">{{ d.question.correct_text }}</span>
                     </div>
                 {% else %}
+                    <!-- Обычные варианты ответов -->
                     <div style="margin: 10px 0;">
+                        {% if d.question.option1 %}
                         <div style="padding: 5px 10px; border-radius: 4px; margin-bottom: 5px;
                              {% if d.question.correct_option == 1 %} background: #d4edda; font-weight: bold; 
                              {% elif d.student_answer == 1 %} background: #f8d7da; text-decoration: line-through; {% endif %}">
                             1. {{ d.question.option1 }} {% if d.question.correct_option == 1 %} ✅{% endif %}
                         </div>
+                        {% endif %}
+                        {% if d.question.option2 %}
                         <div style="padding: 5px 10px; border-radius: 4px; margin-bottom: 5px;
                              {% if d.question.correct_option == 2 %} background: #d4edda; font-weight: bold; 
                              {% elif d.student_answer == 2 %} background: #f8d7da; text-decoration: line-through; {% endif %}">
                             2. {{ d.question.option2 }} {% if d.question.correct_option == 2 %} ✅{% endif %}
                         </div>
+                        {% endif %}
+                        {% if d.question.option3 %}
                         <div style="padding: 5px 10px; border-radius: 4px; margin-bottom: 5px;
                              {% if d.question.correct_option == 3 %} background: #d4edda; font-weight: bold; 
                              {% elif d.student_answer == 3 %} background: #f8d7da; text-decoration: line-through; {% endif %}">
                             3. {{ d.question.option3 }} {% if d.question.correct_option == 3 %} ✅{% endif %}
                         </div>
+                        {% endif %}
+                        {% if d.question.option4 %}
                         <div style="padding: 5px 10px; border-radius: 4px; margin-bottom: 5px;
                              {% if d.question.correct_option == 4 %} background: #d4edda; font-weight: bold; 
                              {% elif d.student_answer == 4 %} background: #f8d7da; text-decoration: line-through; {% endif %}">
                             4. {{ d.question.option4 }} {% if d.question.correct_option == 4 %} ✅{% endif %}
                         </div>
+                        {% endif %}
                     </div>
                 {% endif %}
             </div>
