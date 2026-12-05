@@ -206,8 +206,27 @@ def dashboard():
 def profile():
     if 'user_id' not in session: return redirect(url_for('login'))
     user = User.query.get(session['user_id'])
-    results = Result.query.filter_by(student_id=user.id).order_by(Result.date.desc()).all()
-    return render_template('profile.html', user=user, results=results, tests_count=0, total_attempts=0, feedbacks_count=0)
+    
+    student_results = []
+    tests_count = 0
+    total_attempts = 0
+    feedbacks_count = 0
+    
+    if user.role == 'student':
+        student_results = Result.query.filter_by(student_id=user.id).order_by(Result.date.desc()).all()
+    else:
+        # Статистика для учителя
+        teacher_tests = Test.query.filter_by(author_id=user.id).all()
+        tests_count = len(teacher_tests)
+        
+        # Считаем количество пройденных тестов учениками
+        for t in teacher_tests:
+            total_attempts += Result.query.filter_by(test_id=t.id).count()
+            feedbacks_count += Feedback.query.filter_by(test_id=t.id).count()
+            
+    return render_template('profile.html', user=user, results=student_results, 
+                           tests_count=tests_count, total_attempts=total_attempts, 
+                           feedbacks_count=feedbacks_count)
 
 @app.route('/create_class', methods=['POST'])
 def create_class():
