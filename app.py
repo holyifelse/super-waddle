@@ -246,44 +246,47 @@ def create_test():
         db.session.add(new_test)
         db.session.commit()
         
-        # НОВАЯ ЛОГИКА ЧТЕНИЯ ВОПРОСОВ
-        q_count = int(request.form.get('q_count', 0))
-        
-        if q_count == 0:
+        q_texts = request.form.getlist('q_text[]')
+        if not any(q.strip() for q in q_texts):
             db.session.delete(new_test)
             db.session.commit()
             flash('Ошибка: добавьте хотя бы один вопрос!', 'error')
             return redirect(url_for('create_test'))
 
-        for i in range(q_count):
-            q_text = request.form.get(f'q_text_{i}')
-            if not q_text or not q_text.strip():
-                continue
+        q_types = request.form.getlist('q_type[]')
+        q_max_points = request.form.getlist('q_max_points[]')
+        q_correct = request.form.getlist('q_correct[]')
+        q_correct_texts = request.form.getlist('q_correct_text[]')
+        
+        q_opts = [request.form.getlist(f'q_opt{i}[]') for i in range(1, 11)]
+
+        for i in range(len(q_texts)):
+            if q_texts[i].strip():
+                q_type = int(q_types[i]) if i < len(q_types) else 1
+                max_p = int(q_max_points[i]) if q_type == 3 and i < len(q_max_points) else 0
+                correct_t = q_correct_texts[i] if q_type == 2 and i < len(q_correct_texts) else ""
                 
-            q_type = int(request.form.get(f'q_type_{i}', 1))
-            max_p = int(request.form.get(f'q_max_points_{i}', 0)) if q_type == 3 else 0
-            correct_t = request.form.get(f'q_correct_text_{i}', '') if q_type == 2 else ""
-            c_opt = int(request.form.get(f'q_correct_{i}', 1)) if q_type == 1 else 0
-            c_multi = ",".join(request.form.getlist(f'q_multi_{i}')) if q_type == 4 else ""
-            
-            opts = []
-            for j in range(1, 11):
-                val = request.form.get(f'q_opt{j}_{i}', '')
-                if val.strip():
-                    opts.append(val)
-            
-            q = Question(
-                test_id=new_test.id, text=q_text, q_type=q_type, max_points=max_p,
-                option1=opts[0] if len(opts) > 0 else "", 
-                option2=opts[1] if len(opts) > 1 else "",
-                option3=opts[2] if len(opts) > 2 else "", 
-                option4=opts[3] if len(opts) > 3 else "",
-                option5=opts[4] if len(opts) > 4 else "", 
-                option6=opts[5] if len(opts) > 5 else "",
-                correct_option=c_opt, correct_text=correct_t, correct_options_multi=c_multi
-            )
-            db.session.add(q)
-            
+                # Безопасный сбор вариантов для текущего вопроса
+                opts = []
+                for j in range(1, 11):
+                    arr = q_opts[j-1]
+                    if i < len(arr) and arr[i].strip():
+                        opts.append(arr[i])
+                
+                c_opt = int(q_correct[i]) if q_type == 1 and i < len(q_correct) else 0
+                c_multi = ",".join(request.form.getlist(f'q_multi_{i}')) if q_type == 4 else ""
+                
+                q = Question(
+                    test_id=new_test.id, text=q_texts[i], q_type=q_type, max_points=max_p,
+                    option1=opts[0] if len(opts) > 0 else "", 
+                    option2=opts[1] if len(opts) > 1 else "",
+                    option3=opts[2] if len(opts) > 2 else "", 
+                    option4=opts[3] if len(opts) > 3 else "",
+                    option5=opts[4] if len(opts) > 4 else "", 
+                    option6=opts[5] if len(opts) > 5 else "",
+                    correct_option=c_opt, correct_text=correct_t, correct_options_multi=c_multi
+                )
+                db.session.add(q)
         db.session.commit()
         flash('Тест создан!', 'success')
         return redirect(url_for('dashboard'))
