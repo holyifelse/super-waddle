@@ -53,61 +53,43 @@
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <b>Вопрос #${questionIndex + 1}</b>
                     <div>
-                        <select name="q_type[]" onchange="changeQType(this, ${questionIndex})" style="width: auto; padding: 5px;">
-                            <option value="1">Один вариант</option>
-                            <option value="2">Автопроверка (текст)</option>
-                            <option value="3">Развёрнутый ответ</option>
-                            <option value="4">Несколько правильных</option>
-                        </select>
+                        <label style="color: #dc3545; cursor: pointer; margin-right: 15px;">
+                            <input type="checkbox" name="q_is_text[]" value="${questionIndex}" onchange="toggleQuestionType(this, ${questionIndex})" style="width:auto;"> Развёрнутый ответ
+                        </label>
+                        <label style="color: #007bff; cursor: pointer; margin-right: 15px;">
+                            <input type="checkbox" name="q_is_auto[]" value="${questionIndex}" onchange="toggleQuestionType(this, ${questionIndex})" style="width:auto;"> Автопроверка
+                        </label>
                         <button type="button" class="btn btn-red" style="padding: 5px 10px; font-size: 12px;" onclick="document.getElementById('question_block_${questionIndex}').remove()">Удалить</button>
                     </div>
                 </div>
                 <input type="text" name="q_text[]" placeholder="Текст вопроса" required style="margin-top: 10px;">
                 
-                <!-- ТИП 1: Один вариант -->
-                <div id="type1_${questionIndex}" style="margin-top: 10px;">
+                <!-- Блок вариантов -->
+                <div id="opts_block_${questionIndex}" style="margin-top: 10px;">
                     <div id="opts_container_${questionIndex}">
-                        <input type="text" name="q_opt1[]" placeholder="Вариант 1" required style="margin-bottom: 5px;">
-                        <input type="text" name="q_opt2[]" placeholder="Вариант 2" required style="margin-bottom: 5px;">
+                        <input type="text" name="q_opt1[]" placeholder="Вариант 1" style="margin-bottom: 5px;">
+                        <input type="text" name="q_opt2[]" placeholder="Вариант 2" style="margin-bottom: 5px;">
                     </div>
                     <button type="button" class="btn" style="background: #17a2b8; padding: 5px 10px; font-size: 12px; margin-top: 5px;" onclick="addOption(${questionIndex})">+ Добавить вариант</button>
                     <br><br>
-                    <label>Правильный вариант:
-                        <select name="q_correct[]" style="width: 80px;">
-                            <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-                            <option value="4">4</option><option value="5">5</option><option value="6">6</option>
-                            <option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
-                        </select>
+                    <label>Правильный вариант (номер):
+                        <input type="number" name="q_correct[]" value="1" min="1" style="width: 60px;">
                     </label>
                 </div>
 
-                <!-- ТИП 2: Автопроверка -->
-                <div id="type2_${questionIndex}" style="display: none; margin-top: 10px; background: #e3f2fd; padding: 10px; border-radius: 4px;">
+                <!-- Блок автопроверки -->
+                <div id="auto_block_${questionIndex}" style="display: none; margin-top: 10px; background: #e3f2fd; padding: 10px; border-radius: 4px;">
                     <label>Правильный ответ (текст):
                         <input type="text" name="q_correct_text[]" placeholder="Введите ответ" style="margin-top: 5px; width: 100%;">
                     </label>
+                    <small style="color: #666;">Регистр и запятые/точки будут проигнорированы при проверке.</small>
                 </div>
                 
-                <!-- ТИП 3: Развернутый -->
-                <div id="type3_${questionIndex}" style="display: none; margin-top: 10px; background: #fff3cd; padding: 10px; border-radius: 4px;">
-                    <label>Максимальный балл:
+                <!-- Блок развернутого -->
+                <div id="text_block_${questionIndex}" style="display: none; margin-top: 10px; background: #fff3cd; padding: 10px; border-radius: 4px;">
+                    <label>Максимальный балл за ответ:
                         <input type="number" name="q_max_points[]" value="1" min="1" style="width: 80px;">
                     </label>
-                </div>
-
-                <!-- ТИП 4: Множественный выбор -->
-                <div id="type4_${questionIndex}" style="display: none; margin-top: 10px; background: #d4edda; padding: 10px; border-radius: 4px;">
-                    <p>Отметьте правильные варианты:</p>
-                    <div id="multi_opts_container_${questionIndex}">
-                        <div style="display: flex; gap: 10px; margin-bottom: 5px;">
-                            <input type="text" name="q_opt1[]" placeholder="Вариант 1">
-                            <input type="checkbox" name="q_multi_0" value="1">
-                        </div>
-                        <div style="display: flex; gap: 10px; margin-bottom: 5px;">
-                            <input type="text" name="q_opt2[]" placeholder="Вариант 2">
-                            <input type="checkbox" name="q_multi_0" value="2">
-                        </div>
-                    </div>
                 </div>
             `;
             container.appendChild(block);
@@ -119,26 +101,29 @@
             const count = container.children.length + 1;
             const input = document.createElement('input');
             input.type = 'text';
-            input.name = 'q_opt' + count + '[]'; // Важно: сохраняем квадратные скобки
+            input.name = 'q_opt' + count + '[]'; // Оставляем скобки!
             input.placeholder = 'Вариант ' + count;
             input.style.marginBottom = '5px';
             container.appendChild(input);
         }
 
-        function changeQType(select, idx) {
-            const val = select.value;
-            document.getElementById('type1_' + idx).style.display = val == '1' ? 'block' : 'none';
-            document.getElementById('type2_' + idx).style.display = val == '2' ? 'block' : 'none';
-            document.getElementById('type3_' + idx).style.display = val == '3' ? 'block' : 'none';
-            document.getElementById('type4_' + idx).style.display = val == '4' ? 'block' : 'none';
+        function toggleQuestionType(checkbox, idx) {
+            const optsBlock = document.getElementById('opts_block_' + idx);
+            const autoBlock = document.getElementById('auto_block_' + idx);
+            const textBlock = document.getElementById('text_block_' + idx);
             
-            // Если это тип 4 (несколько), меняем имена чекбоксов на уникальные для этого вопроса
-            if (val == '4') {
-                const checkboxes = document.getElementById('type4_' + idx).querySelectorAll('input[type="checkbox"]');
-                checkboxes.forEach(cb => {
-                    cb.name = 'q_multi_' + idx; // Уникальное имя для этого вопроса
-                });
-            }
+            const isText = document.querySelector(`input[name="q_is_text[]"][value="${idx}"]`).checked;
+            const isAuto = document.querySelector(`input[name="q_is_auto[]"][value="${idx}"]`).checked;
+            
+            // Сбрасываем все
+            optsBlock.style.display = 'none';
+            autoBlock.style.display = 'none';
+            textBlock.style.display = 'none';
+            
+            // Включаем нужный
+            if (isText) textBlock.style.display = 'block';
+            else if (isAuto) autoBlock.style.display = 'block';
+            else optsBlock.style.display = 'block';
         }
         
         window.onload = function() { addQuestion(); };
